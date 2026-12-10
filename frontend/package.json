@@ -1,8 +1,8 @@
 {
-  "name": "cryptowallet-react",
+  "name": "cryptowallet-educativa-frontend",
   "private": true,
-  "version": "2.0.0",
-  "description": "Front-end en React de CryptoWallet Educativa - Evidencia GA7-220501096-AA4-EV03 - Diego Alejandro Correa Quiroz",
+  "version": "1.0.0",
+  "description": "Front-end en React de CryptoWallet Educativa, integrado con la API REST de Flask - Evidencia GA8-220501096-AA1-EV01 - Diego Alejandro Correa Quiroz",
   "type": "module",
   "scripts": {
     "dev": "vite",
