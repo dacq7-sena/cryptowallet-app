@@ -8,5 +8,5 @@
   "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
   "python.testing.pytestEnabled": true,
   "python.testing.cwd": "${workspaceFolder}/backend",
-  "python.testing.pytestArgs": ["backend/tests"]
+  "python.testing.pytestArgs": ["tests"]
 }
