@@ -1,0 +1,28 @@
+# Secretos y entornos locales
+.env
+.env.local
+backend/.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+backend/build/
+backend/dist/
+*.egg-info/
+
+# Node / Vite
+node_modules/
+frontend/dist/
+coverage/
+*.log
+
+# Paquetes de la versión (se publican en GitHub Releases)
+release/
+
+# Sistema
+.DS_Store
+.idea/

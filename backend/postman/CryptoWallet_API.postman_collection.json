@@ -1,0 +1,2193 @@
+{
+  "info": {
+    "_postman_id": "1684868b-f6e0-4b71-889b-db4a0ed1649c",
+    "name": "CryptoWallet Educativa - API REST",
+    "description": "Pruebas de la API REST de CryptoWallet Educativa (evidencia GA7-220501096-AA5-EV04).\n\nCada petición tiene pruebas automáticas (pestaña Tests/Scripts) que verifican el código de estado, el formato de la respuesta y las reglas de negocio.\n\n**Antes de ejecutar:** seleccione el entorno *CryptoWallet - Local* y escriba en la variable `claveServicio` el valor de CLAVE_SERVICIO del archivo .env de la API.\n\nEl orden importa: el inicio de sesión guarda el token y la compra guarda el id de la operación. Ejecute la colección completa con el Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Sistema",
+      "description": "Estado del servicio y especificación.",
+      "item": [
+        {
+          "name": "Estado del servicio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Responde en menos de 1 segundo\", () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "pm.test(\"La base de datos está disponible\", () => pm.expect(pm.response.json().base_datos).to.eql(\"disponible\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/salud",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salud"
+              ]
+            },
+            "description": "Verifica que la API y la base de datos respondan.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Especificación OpenAPI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es un documento OpenAPI 3\", () => pm.expect(pm.response.text()).to.include(\"openapi: 3.0\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/openapi.yaml",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "openapi.yaml"
+              ]
+            },
+            "description": "Devuelve la especificación OpenAPI 3 de la API.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1. Autenticación (RF01, RF02)",
+      "description": "Registro e inicio de sesión. El inicio de sesión guarda el token en la variable {{token}}.",
+      "item": [
+        {
+          "name": "Registrar usuario - datos válidos",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"correoNuevo\", `diego.${Date.now()}@correo.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Responde en menos de 1 segundo\", () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "const datos = pm.response.json();",
+                  "pm.test(\"Entrega un token Bearer\", () => { pm.expect(datos.tipo_token).to.eql(\"Bearer\"); pm.expect(datos.token).to.be.a(\"string\"); });",
+                  "pm.test(\"Empieza con USD 10.000 de saldo\", () => pm.expect(datos.usuario.saldo_educativo).to.eql(10000));",
+                  "pm.test(\"No devuelve la contraseña\", () => pm.expect(datos.usuario).to.not.have.property(\"contrasena\"));",
+                  "pm.collectionVariables.set(\"tokenNuevo\", datos.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/registro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "registro"
+              ]
+            },
+            "description": "Crea una cuenta nueva con un correo único (se genera con la hora) y guarda su token en {{tokenNuevo}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Diego Correa\",\n  \"correo\": \"{{correoNuevo}}\",\n  \"contrasena\": \"{{contrasenaNueva}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Registrar usuario - datos inválidos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"nombre\");",
+                  "});",
+                  "pm.test(\"Detalla los tres campos\", () => pm.expect(Object.keys(pm.response.json().error.detalles)).to.have.members([\"nombre\",\"correo\",\"contrasena\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/registro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "registro"
+              ]
+            },
+            "description": "Nombre con números, correo incompleto y contraseña débil: responde 422 con el error de cada campo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Diego123\",\n  \"correo\": \"diego@correo\",\n  \"contrasena\": \"clave\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Registrar usuario - correo duplicado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con formato uniforme y código CONFLICTO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"CONFLICTO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/registro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "registro"
+              ]
+            },
+            "description": "El correo de la usuaria de prueba ya existe: responde 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Laura Gómez\",\n  \"correo\": \"{{correoDemo}}\",\n  \"contrasena\": \"Clave2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Iniciar sesión - contraseña incorrecta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error con formato uniforme y código NO_AUTENTICADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"NO_AUTENTICADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"Mensaje genérico\", () => pm.expect(pm.response.json().error.mensaje).to.eql(\"Correo o contraseña incorrectos.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Credenciales incorrectas: 401 sin revelar qué dato falló.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{correoDemo}}\",\n  \"contrasena\": \"Incorrecta2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Iniciar sesión - cuerpo sin JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Error con formato uniforme y código TIPO_NO_SOPORTADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"TIPO_NO_SOPORTADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "El cuerpo se envía como texto: responde 415.",
+            "body": {
+              "mode": "raw",
+              "raw": "correo=laura"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Iniciar sesión - correcto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Responde en menos de 1 segundo\", () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "const datos = pm.response.json();",
+                  "pm.test(\"Entrega token que vence en 8 horas\", () => { pm.expect(datos.token).to.be.a(\"string\"); pm.expect(datos.expira_en_segundos).to.eql(28800); });",
+                  "pm.collectionVariables.set(\"token\", datos.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicia sesión con la usuaria de prueba y guarda el token en {{token}} para las demás peticiones.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{correoDemo}}\",\n  \"contrasena\": \"{{contrasenaDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Usuarios",
+      "description": "Perfil del usuario autenticado y control de acceso con token.",
+      "item": [
+        {
+          "name": "Ver perfil - sin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error con formato uniforme y código NO_AUTENTICADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"NO_AUTENTICADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "Sin el encabezado Authorization responde 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver perfil - token alterado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Indica que el token no es válido\", () => pm.expect(pm.response.json().error.mensaje).to.include(\"no es válido\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}x"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "Un token modificado no pasa la verificación de firma.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver perfil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es la usuaria de prueba\", () => pm.expect(pm.response.json().usuario.correo).to.eql(pm.variables.get(\"correoDemo\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "Datos del usuario dueño del token.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Actualizar nombre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Guarda el nombre sin espacios sobrantes\", () => pm.expect(pm.response.json().usuario.nombre).to.eql(\"Diego Alejandro Correa\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "Cambia el nombre del usuario nuevo; los espacios sobrantes se eliminan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"  Diego Alejandro Correa  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Actualizar nombre - intentar cambiar el saldo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"saldo_educativo\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "Enviar campos no permitidos (saldo_educativo) se rechaza con 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Diego\",\n  \"saldo_educativo\": 999999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Criptomonedas (RF03, RF04)",
+      "description": "Catálogo público y actualización de precios.",
+      "item": [
+        {
+          "name": "Listar criptomonedas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Responde en menos de 1 segundo\", () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "const datos = pm.response.json();",
+                  "pm.test(\"Trae las 5 criptomonedas\", () => pm.expect(datos.total).to.eql(5));",
+                  "pm.test(\"Cada una tiene símbolo y precio positivo\", () => datos.criptomonedas.forEach(c => { pm.expect(c.simbolo).to.be.a(\"string\"); pm.expect(c.precio_usd).to.be.above(0); }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/criptomonedas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "criptomonedas"
+              ]
+            },
+            "description": "Catálogo público con el precio actual.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar criptomoneda",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Encuentra solo Bitcoin\", () => { const d = pm.response.json(); pm.expect(d.total).to.eql(1); pm.expect(d.criptomonedas[0].simbolo).to.eql(\"BTC\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/criptomonedas?buscar=bit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "criptomonedas"
+              ],
+              "query": [
+                {
+                  "key": "buscar",
+                  "value": "bit"
+                }
+              ]
+            },
+            "description": "Busca por nombre o símbolo.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar - caracteres especiales",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"buscar\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/criptomonedas?buscar=%27%20OR%201%3D1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "criptomonedas"
+              ],
+              "query": [
+                {
+                  "key": "buscar",
+                  "value": "%27%20OR%201%3D1"
+                }
+              ]
+            },
+            "description": "Un intento de inyección SQL en la búsqueda se rechaza con 422.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver criptomoneda",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es Ethereum\", () => pm.expect(pm.response.json().criptomoneda.nombre).to.eql(\"Ethereum\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/criptomonedas/eth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "criptomonedas",
+                "eth"
+              ]
+            },
+            "description": "Detalle por símbolo, sin distinguir mayúsculas.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver criptomoneda - inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato uniforme y código NO_ENCONTRADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"NO_ENCONTRADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/criptomonedas/XYZ",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "criptomonedas",
+                "XYZ"
+              ]
+            },
+            "description": "Un símbolo que no existe responde 404.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Actualizar precios - sin clave",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error con formato uniforme y código PROHIBIDO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"PROHIBIDO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/criptomonedas/actualizar-precios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "criptomonedas",
+                "actualizar-precios"
+              ]
+            },
+            "description": "Servicio interno: sin X-Api-Key responde 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Actualizar precios - manual",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Actualiza SOL e informa DOGE como desconocido\", () => { const d = pm.response.json(); pm.expect(d.actualizados).to.eql([\"SOL\"]); pm.expect(d.desconocidos).to.eql([\"DOGE\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{claveServicio}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/criptomonedas/actualizar-precios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "criptomonedas",
+                "actualizar-precios"
+              ]
+            },
+            "description": "Con la clave de servicio actualiza el precio de SOL; DOGE no existe y se informa como desconocido.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precios\": {\n    \"SOL\": 215.8,\n    \"DOGE\": 0.41\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Portafolio (RF06)",
+      "description": "Resumen de inversiones con precios actuales.",
+      "item": [
+        {
+          "name": "Ver portafolio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Responde en menos de 1 segundo\", () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Patrimonio = saldo + valor en criptomonedas\", () => pm.expect(d.patrimonio_total_usd).to.be.closeTo(d.saldo_disponible_usd + d.valor_criptomonedas_usd, 0.01));",
+                  "pm.test(\"Los porcentajes de las posiciones suman 100\", () => { if (d.posiciones.length) pm.expect(d.posiciones.reduce((s, p) => s + p.porcentaje, 0)).to.be.closeTo(100, 0.2); });",
+                  "pm.collectionVariables.set(\"saldoAntes\", d.saldo_disponible_usd);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/portafolio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "portafolio"
+              ]
+            },
+            "description": "Saldo, valor en criptomonedas, patrimonio, ganancia y posiciones.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Operaciones (RF05, RF07)",
+      "description": "Compra y venta simulada e historial.",
+      "item": [
+        {
+          "name": "Comprar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Responde en menos de 1 segundo\", () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Total = cantidad x precio\", () => pm.expect(d.operacion.total_usd).to.be.closeTo(d.operacion.cantidad * d.operacion.precio_unitario_usd, 0.01));",
+                  "pm.test(\"Descuenta el total del saldo\", () => pm.expect(d.saldo_disponible_usd).to.be.closeTo(pm.collectionVariables.get(\"saldoAntes\") - d.operacion.total_usd, 0.01));",
+                  "pm.test(\"Encabezado Location del recurso creado\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(`/api/v1/operaciones/${d.operacion.id}`));",
+                  "pm.collectionVariables.set(\"idOperacion\", d.operacion.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ]
+            },
+            "description": "Compra 0,001 BTC al precio actual. Verifica el total, el nuevo saldo y el encabezado Location.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"simbolo\": \"BTC\",\n  \"tipo\": \"COMPRA\",\n  \"cantidad\": 0.001\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Vender",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Es una venta\", () => pm.expect(pm.response.json().operacion.tipo).to.eql(\"VENTA\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ]
+            },
+            "description": "Vende 0,001 BTC; el dinero vuelve al saldo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"simbolo\": \"BTC\",\n  \"tipo\": \"VENTA\",\n  \"cantidad\": 0.001\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Operar - datos inválidos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"cantidad\");",
+                  "});",
+                  "pm.test(\"También rechaza el tipo\", () => pm.expect(pm.response.json().error.detalles).to.have.property(\"tipo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ]
+            },
+            "description": "Tipo no permitido y cantidad con 9 decimales: 422 con el detalle de cada campo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"simbolo\": \"BTC\",\n  \"tipo\": \"REGALO\",\n  \"cantidad\": 0.123456789\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Operar - cantidad negativa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"cantidad\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ]
+            },
+            "description": "Cantidad menor que cero: 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"simbolo\": \"BTC\",\n  \"tipo\": \"COMPRA\",\n  \"cantidad\": -0.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Operar - saldo insuficiente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Indica saldo insuficiente\", () => pm.expect(pm.response.json().error.mensaje).to.include(\"Saldo insuficiente\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ]
+            },
+            "description": "Comprar 1 BTC supera el saldo: regla de negocio incumplida (422).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"simbolo\": \"BTC\",\n  \"tipo\": \"COMPRA\",\n  \"cantidad\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Operar - vender más de lo que se tiene",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Indica que no puede vender\", () => pm.expect(pm.response.json().error.mensaje).to.include(\"No puede vender\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ]
+            },
+            "description": "Vender 5 SOL sin tenerlos: 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"simbolo\": \"SOL\",\n  \"tipo\": \"VENTA\",\n  \"cantidad\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Operar - sin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error con formato uniforme y código NO_AUTENTICADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"NO_AUTENTICADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ]
+            },
+            "description": "Sin token responde 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"simbolo\": \"BTC\",\n  \"tipo\": \"COMPRA\",\n  \"cantidad\": 0.001\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Historial",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Responde en menos de 1 segundo\", () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Página de máximo 5 operaciones\", () => pm.expect(d.operaciones.length).to.be.at.most(5));",
+                  "pm.test(\"Ordenado de la más reciente a la más antigua\", () => { const f = d.operaciones.map(o => o.fecha); pm.expect(f).to.eql([...f].sort().reverse()); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones?por_pagina=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ],
+              "query": [
+                {
+                  "key": "por_pagina",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Historial paginado, de la operación más reciente a la más antigua.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Historial - filtro por tipo y fechas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Todas son compras de noviembre\", () => pm.response.json().operaciones.forEach(o => { pm.expect(o.tipo).to.eql(\"COMPRA\"); pm.expect(o.fecha.startsWith(\"2026-11\")).to.be.true; }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones?tipo=COMPRA&desde=2026-11-01&hasta=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ],
+              "query": [
+                {
+                  "key": "tipo",
+                  "value": "COMPRA"
+                },
+                {
+                  "key": "desde",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-11-30"
+                }
+              ]
+            },
+            "description": "Solo compras de noviembre de 2026.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Historial - fechas inválidas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"hasta\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones?desde=2026-11-20&hasta=2026-02-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-11-20"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-02-30"
+                }
+              ]
+            },
+            "description": "Fecha inexistente (30 de febrero) y rango invertido: 422.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Historial - paginación inválida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"por_pagina\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones?por_pagina=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones"
+              ],
+              "query": [
+                {
+                  "key": "por_pagina",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "por_pagina mayor que 50: 422.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver operación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es la operación creada\", () => pm.expect(pm.response.json().operacion.id).to.eql(Number(pm.collectionVariables.get(\"idOperacion\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones/{{idOperacion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones",
+                "{{idOperacion}}"
+              ]
+            },
+            "description": "Detalle de la compra registrada en esta prueba.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver operación - de otro usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato uniforme y código NO_ENCONTRADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"NO_ENCONTRADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/operaciones/{{idOperacion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "operaciones",
+                "{{idOperacion}}"
+              ]
+            },
+            "description": "El usuario nuevo no puede ver la operación de Laura: 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Contenidos (RF08)",
+      "description": "Lecciones del módulo educativo y registro de lecturas.",
+      "item": [
+        {
+          "name": "Listar lecciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Trae 5 lecciones con indicador de lectura\", () => { const d = pm.response.json(); pm.expect(d.total).to.eql(5); d.contenidos.forEach(c => pm.expect(c.consultado).to.be.a(\"boolean\")); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contenidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contenidos"
+              ]
+            },
+            "description": "Las 5 lecciones con su indicador de lectura.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar lecciones - por categoría",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Todas son INTERMEDIO\", () => pm.response.json().contenidos.forEach(c => pm.expect(c.categoria).to.eql(\"INTERMEDIO\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contenidos?categoria=INTERMEDIO",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contenidos"
+              ],
+              "query": [
+                {
+                  "key": "categoria",
+                  "value": "INTERMEDIO"
+                }
+              ]
+            },
+            "description": "Solo las lecciones de nivel intermedio.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar lecciones - categoría inválida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Error con formato uniforme y código VALIDACION\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"VALIDACION\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "    pm.expect(e.detalles).to.have.property(\"categoria\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contenidos?categoria=EXPERTO",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contenidos"
+              ],
+              "query": [
+                {
+                  "key": "categoria",
+                  "value": "EXPERTO"
+                }
+              ]
+            },
+            "description": "Una categoría que no existe: 422.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver lección",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Es la lección de blockchain\", () => pm.expect(pm.response.json().contenido.titulo).to.include(\"blockchain\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contenidos/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contenidos",
+                "2"
+              ]
+            },
+            "description": "Detalle de la lección 2.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Marcar lección como leída",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 201 la primera vez\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Queda marcada como consultada\", () => pm.expect(pm.response.json().contenido.consultado).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contenidos/2/consultas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contenidos",
+                "2",
+                "consultas"
+              ]
+            },
+            "description": "Primera vez: 201. Si ya estaba leída: 200 sin duplicar (idempotente).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Marcar lección como leída - repetida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"No duplica la lectura\", () => pm.expect(pm.response.json().nueva).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contenidos/2/consultas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contenidos",
+                "2",
+                "consultas"
+              ]
+            },
+            "description": "Segunda vez: 200 y nueva = false.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver lección - inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con formato uniforme y código NO_ENCONTRADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"NO_ENCONTRADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contenidos/99",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contenidos",
+                "99"
+              ]
+            },
+            "description": "Lección que no existe: 404.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "7. Eliminar cuenta",
+      "description": "Elimina la cuenta creada en la prueba para dejar la base de datos como estaba.",
+      "item": [
+        {
+          "name": "Eliminar cuenta - contraseña incorrecta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error con formato uniforme y código PROHIBIDO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"PROHIBIDO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "Sin la contraseña correcta no se elimina: 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contrasena\": \"Otra2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "Elimina la cuenta nueva con su contraseña: 204 sin contenido.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contrasena\": \"{{contrasenaNueva}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver perfil - cuenta eliminada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error con formato uniforme y código NO_AUTENTICADO\", () => {",
+                  "    const e = pm.response.json().error;",
+                  "    pm.expect(e.codigo).to.eql(\"NO_AUTENTICADO\");",
+                  "    pm.expect(e.mensaje).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "description": "El token de la cuenta eliminada ya no sirve: 401.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenNuevo}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "tokenNuevo",
+      "value": ""
+    },
+    {
+      "key": "correoNuevo",
+      "value": ""
+    },
+    {
+      "key": "contrasenaNueva",
+      "value": "Clave2026"
+    },
+    {
+      "key": "idOperacion",
+      "value": ""
+    },
+    {
+      "key": "saldoAntes",
+      "value": ""
+    }
+  ]
+}

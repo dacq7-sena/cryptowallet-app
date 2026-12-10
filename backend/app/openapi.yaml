@@ -1,0 +1,548 @@
+openapi: 3.0.3
+info:
+  title: API de CryptoWallet Educativa
+  version: 1.0.0
+  description: |
+    Servicios web REST de CryptoWallet Educativa, la plataforma para aprender a invertir en
+    criptomonedas con un saldo simulado de USD 10.000, sin dinero real.
+
+    **Autenticación.** Los servicios marcados con candado requieren el encabezado
+    `Authorization: Bearer <token>`. El token se obtiene en `POST /auth/registro` o
+    `POST /auth/login` y vence a las 8 horas. Para probarlos aquí, use el botón **Authorize**.
+
+    **Errores.** Todas las respuestas de error tienen el mismo formato:
+    `{"error": {"codigo": "VALIDACION", "mensaje": "...", "detalles": {"campo": ["..."]}}}`.
+
+    **Formatos.** JSON en UTF-8; montos en USD con 2 decimales; cantidades de criptomoneda
+    con hasta 8 decimales; fechas en ISO 8601.
+  contact:
+    name: Diego Alejandro Correa Quiroz - Ficha 3336218 (SENA ADSO)
+servers:
+  - url: /api/v1
+    description: Servidor actual
+tags:
+  - name: Autenticación
+    description: Registro e inicio de sesión (RF01, RF02)
+  - name: Usuarios
+    description: Perfil del usuario autenticado
+  - name: Criptomonedas
+    description: Catálogo y precios del mercado (RF03, RF04)
+  - name: Portafolio
+    description: Resumen de inversiones (RF06)
+  - name: Operaciones
+    description: Compras y ventas simuladas e historial (RF05, RF07)
+  - name: Contenidos
+    description: Contenido educativo y lecturas (RF08)
+  - name: Sistema
+    description: Salud del servicio y documentación
+
+paths:
+  /auth/registro:
+    post:
+      tags: [Autenticación]
+      summary: Registrar un usuario
+      description: Crea la cuenta con USD 10.000 de saldo educativo y un portafolio vacío. Devuelve un token de acceso.
+      operationId: registrarUsuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistroEntrada" }
+            example: { nombre: "María José Ñáñez", correo: "maria@correo.com", contrasena: "Clave2026" }
+      responses:
+        "201":
+          description: Cuenta creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RespuestaToken" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "415": { $ref: "#/components/responses/NoJson" }
+        "422": { $ref: "#/components/responses/Validacion" }
+
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión
+      operationId: iniciarSesion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IngresoEntrada" }
+            example: { correo: "laura.gomez@correo.com", contrasena: "Demo2026" }
+      responses:
+        "200":
+          description: Credenciales correctas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RespuestaToken" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "422": { $ref: "#/components/responses/Validacion" }
+
+  /usuarios/me:
+    get:
+      tags: [Usuarios]
+      summary: Ver mi perfil
+      operationId: verPerfil
+      security: [{ token: [] }]
+      responses:
+        "200":
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { usuario: { $ref: "#/components/schemas/Usuario" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+    patch:
+      tags: [Usuarios]
+      summary: Actualizar mi nombre
+      operationId: actualizarPerfil
+      security: [{ token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PerfilEntrada" }
+            example: { nombre: "Laura Gómez Ríos" }
+      responses:
+        "200":
+          description: Perfil actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { usuario: { $ref: "#/components/schemas/Usuario" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "422": { $ref: "#/components/responses/Validacion" }
+    delete:
+      tags: [Usuarios]
+      summary: Eliminar mi cuenta
+      description: Elimina la cuenta con su portafolio, operaciones y lecturas. Pide la contraseña para confirmar.
+      operationId: eliminarCuenta
+      security: [{ token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contrasena]
+              properties: { contrasena: { type: string, format: password } }
+      responses:
+        "204": { description: Cuenta eliminada (sin contenido) }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "422": { $ref: "#/components/responses/Validacion" }
+
+  /criptomonedas:
+    get:
+      tags: [Criptomonedas]
+      summary: Listar criptomonedas
+      description: Catálogo con el precio actual. Es público (no requiere token).
+      operationId: listarCriptomonedas
+      parameters:
+        - name: buscar
+          in: query
+          description: Texto del nombre o símbolo (máximo 20 caracteres; letras, números y espacios).
+          schema: { type: string, maxLength: 20 }
+          example: bit
+      responses:
+        "200":
+          description: Lista de criptomonedas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer, example: 1 }
+                  criptomonedas:
+                    type: array
+                    items: { $ref: "#/components/schemas/Criptomoneda" }
+        "422": { $ref: "#/components/responses/Validacion" }
+
+  /criptomonedas/{simbolo}:
+    get:
+      tags: [Criptomonedas]
+      summary: Ver una criptomoneda
+      operationId: verCriptomoneda
+      parameters:
+        - { name: simbolo, in: path, required: true, schema: { type: string }, example: BTC }
+      responses:
+        "200":
+          description: Detalle
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { criptomoneda: { $ref: "#/components/schemas/Criptomoneda" } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /criptomonedas/actualizar-precios:
+    post:
+      tags: [Criptomonedas]
+      summary: Actualizar precios (servicio interno)
+      description: |
+        Actualiza los precios desde CoinGecko. Si se envían precios en el cuerpo, se usan esos
+        valores (útil sin conexión). Requiere el encabezado `X-Api-Key`; está pensado para una
+        tarea programada, no para el navegador.
+      operationId: actualizarPrecios
+      security: [{ claveServicio: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                precios:
+                  type: object
+                  additionalProperties: { type: number, exclusiveMinimum: true, minimum: 0 }
+            example: { precios: { BTC: 98100.5, ETH: 3650 } }
+      responses:
+        "200":
+          description: Precios actualizados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fuente: { type: string, enum: [coingecko, manual] }
+                  actualizados: { type: array, items: { type: string }, example: [BTC, ETH] }
+                  desconocidos: { type: array, items: { type: string }, example: [] }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "422": { $ref: "#/components/responses/Validacion" }
+        "502":
+          description: CoinGecko no está disponible
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /portafolio:
+    get:
+      tags: [Portafolio]
+      summary: Ver mi portafolio
+      description: Saldo, valor de las posiciones a precio actual, patrimonio y ganancia frente a los USD 10.000 iniciales.
+      operationId: verPortafolio
+      security: [{ token: [] }]
+      responses:
+        "200":
+          description: Resumen del portafolio
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Portafolio" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+
+  /operaciones:
+    post:
+      tags: [Operaciones]
+      summary: Comprar o vender
+      description: |
+        Simula una compra o venta al precio actual. Reglas: cantidad mayor que 0, máximo 8
+        decimales y máximo 1.000.000.000; la compra no puede superar el saldo y la venta no
+        puede superar la cantidad que se tiene. Todo se guarda en una sola transacción.
+      operationId: crearOperacion
+      security: [{ token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OperacionEntrada" }
+            example: { simbolo: "BTC", tipo: "COMPRA", cantidad: 0.005 }
+      responses:
+        "201":
+          description: Operación registrada. El encabezado Location apunta al recurso creado.
+          headers:
+            Location: { schema: { type: string }, example: /api/v1/operaciones/12 }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  operacion: { $ref: "#/components/schemas/Operacion" }
+                  saldo_disponible_usd: { type: number, example: 6210.75 }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "422": { $ref: "#/components/responses/Validacion" }
+    get:
+      tags: [Operaciones]
+      summary: Historial de operaciones
+      description: Operaciones del usuario, de la más reciente a la más antigua, con filtros y paginación.
+      operationId: listarOperaciones
+      security: [{ token: [] }]
+      parameters:
+        - { name: tipo, in: query, schema: { type: string, enum: [COMPRA, VENTA] } }
+        - { name: desde, in: query, description: "Fecha inicial (AAAA-MM-DD), no futura", schema: { type: string, format: date } }
+        - { name: hasta, in: query, description: "Fecha final, igual o posterior a desde", schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        "200":
+          description: Página del historial
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer, example: 4 }
+                  pagina: { type: integer, example: 1 }
+                  por_pagina: { type: integer, example: 10 }
+                  total_paginas: { type: integer, example: 1 }
+                  operaciones: { type: array, items: { $ref: "#/components/schemas/Operacion" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "422": { $ref: "#/components/responses/Validacion" }
+
+  /operaciones/{id_operacion}:
+    get:
+      tags: [Operaciones]
+      summary: Ver una operación
+      description: Solo el dueño puede verla; las operaciones de otros usuarios responden 404.
+      operationId: verOperacion
+      security: [{ token: [] }]
+      parameters:
+        - { name: id_operacion, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Detalle de la operación
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { operacion: { $ref: "#/components/schemas/Operacion" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /contenidos:
+    get:
+      tags: [Contenidos]
+      summary: Listar lecciones
+      operationId: listarContenidos
+      security: [{ token: [] }]
+      parameters:
+        - { name: categoria, in: query, schema: { type: string, enum: [BASICO, INTERMEDIO, AVANZADO] } }
+      responses:
+        "200":
+          description: Lecciones con indicador de lectura
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer, example: 5 }
+                  leidos: { type: integer, example: 2 }
+                  contenidos: { type: array, items: { $ref: "#/components/schemas/Contenido" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "422": { $ref: "#/components/responses/Validacion" }
+
+  /contenidos/{id_contenido}:
+    get:
+      tags: [Contenidos]
+      summary: Ver una lección
+      operationId: verContenido
+      security: [{ token: [] }]
+      parameters:
+        - { name: id_contenido, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Lección
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { contenido: { $ref: "#/components/schemas/Contenido" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /contenidos/{id_contenido}/consultas:
+    post:
+      tags: [Contenidos]
+      summary: Marcar lección como leída
+      description: Es idempotente; si la lección ya estaba leída responde 200 y no la duplica.
+      operationId: registrarConsulta
+      security: [{ token: [] }]
+      parameters:
+        - { name: id_contenido, in: path, required: true, schema: { type: integer } }
+      responses:
+        "201":
+          description: Lectura registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contenido: { $ref: "#/components/schemas/Contenido" }
+                  nueva: { type: boolean, example: true }
+        "200": { description: La lección ya estaba leída }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /salud:
+    get:
+      tags: [Sistema]
+      summary: Estado del servicio
+      operationId: verSalud
+      responses:
+        "200":
+          description: API y base de datos disponibles
+          content:
+            application/json:
+              example: { estado: ok, base_datos: disponible }
+        "503": { description: La base de datos no responde }
+
+  /openapi.yaml:
+    get:
+      tags: [Sistema]
+      summary: Especificación OpenAPI
+      operationId: verEspecificacion
+      responses:
+        "200": { description: Este documento en formato YAML }
+
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: Token de POST /auth/login o POST /auth/registro
+    claveServicio:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+
+  schemas:
+    RegistroEntrada:
+      type: object
+      required: [nombre, correo, contrasena]
+      additionalProperties: false
+      properties:
+        nombre: { type: string, minLength: 3, maxLength: 80, description: "Letras (con tildes y ñ), espacios, apóstrofo, punto y guion" }
+        correo: { type: string, format: email, maxLength: 120 }
+        contrasena: { type: string, format: password, minLength: 8, maxLength: 64, description: "Debe tener letras y números" }
+    IngresoEntrada:
+      type: object
+      required: [correo, contrasena]
+      additionalProperties: false
+      properties:
+        correo: { type: string }
+        contrasena: { type: string, format: password }
+    PerfilEntrada:
+      type: object
+      required: [nombre]
+      additionalProperties: false
+      properties:
+        nombre: { type: string, minLength: 3, maxLength: 80 }
+    OperacionEntrada:
+      type: object
+      required: [simbolo, tipo, cantidad]
+      additionalProperties: false
+      properties:
+        simbolo: { type: string, example: BTC }
+        tipo: { type: string, enum: [COMPRA, VENTA] }
+        cantidad: { type: number, minimum: 0.00000001, maximum: 1000000000, description: "Máximo 8 decimales" }
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        nombre: { type: string, example: "Laura Gómez" }
+        correo: { type: string, example: "laura.gomez@correo.com" }
+        saldo_educativo: { type: number, example: 6697.0 }
+        fecha_registro: { type: string, format: date-time }
+    RespuestaToken:
+      type: object
+      properties:
+        token: { type: string }
+        tipo_token: { type: string, example: Bearer }
+        expira_en_segundos: { type: integer, example: 28800 }
+        usuario: { $ref: "#/components/schemas/Usuario" }
+    Criptomoneda:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        nombre: { type: string, example: Bitcoin }
+        simbolo: { type: string, example: BTC }
+        precio_usd: { type: number, example: 97250 }
+    Posicion:
+      type: object
+      properties:
+        simbolo: { type: string, example: BTC }
+        nombre: { type: string, example: Bitcoin }
+        cantidad: { type: number, example: 0.025 }
+        precio_usd: { type: number, example: 97250 }
+        valor_usd: { type: number, example: 2431.25 }
+        porcentaje: { type: number, example: 62.7 }
+    Portafolio:
+      type: object
+      properties:
+        saldo_disponible_usd: { type: number, example: 6210.75 }
+        valor_criptomonedas_usd: { type: number, example: 3875.45 }
+        patrimonio_total_usd: { type: number, example: 10086.2 }
+        ganancia_usd: { type: number, example: 86.2 }
+        rentabilidad_porcentaje: { type: number, example: 0.86 }
+        posiciones: { type: array, items: { $ref: "#/components/schemas/Posicion" } }
+    Operacion:
+      type: object
+      properties:
+        id: { type: integer, example: 12 }
+        tipo: { type: string, enum: [COMPRA, VENTA] }
+        simbolo: { type: string, example: BTC }
+        cantidad: { type: number, example: 0.005 }
+        precio_unitario_usd: { type: number, example: 97250 }
+        total_usd: { type: number, example: 486.25 }
+        fecha: { type: string, format: date-time }
+    Contenido:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        titulo: { type: string, example: "¿Qué es una criptomoneda?" }
+        descripcion: { type: string }
+        categoria: { type: string, enum: [BASICO, INTERMEDIO, AVANZADO] }
+        consultado: { type: boolean, example: true }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            codigo: { type: string, example: VALIDACION }
+            mensaje: { type: string, example: Los datos enviados no son válidos. }
+            detalles:
+              type: object
+              additionalProperties: true
+              example: { cantidad: ["Admite máximo 8 decimales."] }
+
+  responses:
+    Validacion:
+      description: Datos inválidos o regla de negocio incumplida (422)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { codigo: VALIDACION, mensaje: "Los datos enviados no son válidos.", detalles: { cantidad: ["Admite máximo 8 decimales."] } } }
+    NoAutenticado:
+      description: Falta el token, es inválido o expiró; o credenciales incorrectas (401)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { codigo: NO_AUTENTICADO, mensaje: "Falta el token de acceso (Authorization: Bearer <token>)." } }
+    Prohibido:
+      description: Autenticado pero sin permiso (403)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { codigo: PROHIBIDO, mensaje: "La contraseña no es correcta." } }
+    NoEncontrado:
+      description: El recurso no existe (404)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { codigo: NO_ENCONTRADO, mensaje: "No existe la criptomoneda XYZ." } }
+    Conflicto:
+      description: El recurso ya existe (409)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { codigo: CONFLICTO, mensaje: "Ya existe una cuenta con ese correo." } }
+    NoJson:
+      description: El cuerpo no se envió como JSON (415)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { codigo: TIPO_NO_SOPORTADO, mensaje: "El cuerpo debe enviarse como JSON (Content-Type: application/json)." } }
