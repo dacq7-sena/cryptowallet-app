@@ -2,12 +2,18 @@
 
     flask --app app demo                  # contraseña Demo2026 para la usuaria de prueba
     flask --app app crear-tablas          # crea las tablas si no existen (sin los scripts SQL)
+    flask --app app actualizar-precios    # trae los precios actuales de CoinGecko
 """
 
 import click
 from flask import Flask
 
 from app.extensiones import db
+from app.servicios.precios import (
+    ServicioExternoNoDisponible,
+    aplicar_precios,
+    consultar_coingecko,
+)
 from app.servicios.usuarios import buscar_por_correo
 
 CORREO_DEMO = "laura.gomez@correo.com"
@@ -32,3 +38,14 @@ def registrar_comandos(app: Flask) -> None:
         """Crea las tablas del simulador a partir de los modelos."""
         db.create_all()
         click.echo("Tablas creadas.")
+
+    @app.cli.command("actualizar-precios")
+    def actualizar_precios():
+        """Consulta CoinGecko y guarda los precios actuales (se puede programar con cron)."""
+        try:
+            actualizadas, desconocidas = aplicar_precios(consultar_coingecko())
+        except ServicioExternoNoDisponible as error:
+            raise click.ClickException(f"No fue posible consultar CoinGecko: {error}") from error
+        click.echo(f"Precios actualizados: {', '.join(actualizadas) or 'ninguno'}.")
+        if desconocidas:
+            click.echo(f"Símbolos que no están en la base de datos: {', '.join(desconocidas)}.")

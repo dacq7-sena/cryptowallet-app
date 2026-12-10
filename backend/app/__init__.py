@@ -1,8 +1,8 @@
-"""API REST de CryptoWallet Educativa (Flask).
+"""Back-end de CryptoWallet Educativa (Flask): API REST y entrega del front-end.
 
 Uso:
     flask --app app run --debug
-Documentación interactiva: http://127.0.0.1:5000/docs
+Aplicación web: http://127.0.0.1:5000/  ·  Documentación de la API: http://127.0.0.1:5000/docs
 """
 
 from flask import Flask, request
@@ -20,9 +20,11 @@ def create_app(configuracion: type = Config) -> Flask:
     app.json.sort_keys = False  # conserva el orden de los campos
     db.init_app(app)
 
+    from app import web
     from app.api import auth, contenidos, criptomonedas, operaciones, portafolio, salud, usuarios
 
-    for modulo in (auth, usuarios, criptomonedas, portafolio, operaciones, contenidos, salud):
+    modulos = (auth, usuarios, criptomonedas, portafolio, operaciones, contenidos, salud, web)
+    for modulo in modulos:
         app.register_blueprint(modulo.bp)
 
     registrar_manejadores(app)
