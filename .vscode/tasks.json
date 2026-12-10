@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Back-end: pruebas (pytest)",
+      "type": "shell",
+      "command": "source .venv/bin/activate && pytest -v",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": "test"
+    },
+    {
+      "label": "Front-end: pruebas (Vitest)",
+      "type": "shell",
+      "command": "npm test",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "group": "test"
+    },
+    {
+      "label": "Front-end: servidor de desarrollo (Vite)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true
+    },
+    {
+      "label": "Compilar la versión (front-end + paquete del back-end)",
+      "type": "shell",
+      "command": "bash scripts/compilar.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "build"
+    }
+  ]
+}
