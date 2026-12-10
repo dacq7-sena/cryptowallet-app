@@ -1,6 +1,6 @@
-// Datos de referencia del front-end. Los precios se actualizan en vivo desde CoinGecko
-// (servicios/api.js); estos valores se usan cuando no hay conexión. El historial de 7 días
-// alimenta los gráficos.
+// Datos de referencia del front-end: ficha de cada criptomoneda (capitalización, volumen,
+// historial de 7 días para los gráficos) y el texto completo de las lecciones. Los precios,
+// el saldo, las operaciones y el progreso de lectura vienen de la API REST.
 
 export const CRIPTOMONEDAS = [
   {
@@ -177,21 +177,6 @@ export const LECCIONES = [
     ],
   },
 ];
-
-// Estado inicial de la usuaria de ejemplo (coincide con los datos de prueba de la base de datos).
-export const USUARIO_DEMO = {
-  nombre: "Laura Gómez",
-  correo: "laura.gomez@correo.com",
-  contrasena: "Demo2026",
-  saldo: 6697,
-  posiciones: { BTC: 0.02, ETH: 0.4 },
-  operaciones: [
-    { id: 5, fecha: "2026-11-20T10:05:00", tipo: "VENTA", simbolo: "ETH", cantidad: 0.1, precio: 3650 },
-    { id: 4, fecha: "2026-11-05T14:40:00", tipo: "COMPRA", simbolo: "ETH", cantidad: 0.5, precio: 3520 },
-    { id: 1, fecha: "2026-11-03T09:15:00", tipo: "COMPRA", simbolo: "BTC", cantidad: 0.02, precio: 95400 },
-  ],
-  leidas: ["que-es-una-criptomoneda"],
-};
 
 // ---------------------------------------------------------------------------------------
 // Series de precio por periodo para el gráfico del detalle (RF04).

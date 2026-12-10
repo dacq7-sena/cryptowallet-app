@@ -24,6 +24,7 @@ export default function Simular() {
   const [cantidadTexto, setCantidadTexto] = useState("0,01");
   const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
 
   // Valores derivados: se recalculan en cada renderizado a partir del estado.
   const cripto = CRIPTOMONEDAS.find((c) => c.simbolo === simbolo);
@@ -41,8 +42,10 @@ export default function Simular() {
     if (!problema) setConfirmando(true);
   };
 
-  const confirmar = () => {
-    const err = registrarOperacion({ tipo, simbolo, cantidad });
+  const confirmar = async () => {
+    setGuardando(true);
+    const err = await registrarOperacion({ tipo, simbolo, cantidad });
+    setGuardando(false);
     setConfirmando(false);
     if (err) {
       setError(err);
@@ -133,6 +136,7 @@ export default function Simular() {
         titulo="Confirmar operación"
         onConfirmar={confirmar}
         onCancelar={() => setConfirmando(false)}
+        ocupado={guardando}
       >
         <dl className="datos">
           <dt>Operación</dt>

@@ -26,8 +26,8 @@ export default function Mercado() {
           <h1>Hola, {usuario.nombre.split(" ")[0]}</h1>
           <p className="texto-suave">
             {enVivo
-              ? `Precios en tiempo real (fuente: CoinGecko) · actualizado ${formatoHora(actualizado)}`
-              : "Precios de referencia (sin conexión con CoinGecko)"}
+              ? `Precios del servidor (fuente: CoinGecko) · actualizado ${formatoHora(actualizado)}`
+              : "Precios de referencia (sin conexión con el servidor)"}
           </p>
         </div>
         <TarjetaMetrica titulo="Saldo educativo" valor={formatoDinero(usuario.saldo)} />

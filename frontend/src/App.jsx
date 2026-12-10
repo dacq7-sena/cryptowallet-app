@@ -16,8 +16,9 @@ import Leccion from "./pages/Leccion.jsx";
  * para volver a ella después de iniciar sesión.
  */
 function Protegida({ children }) {
-  const { usuario } = useApp();
+  const { usuario, verificando } = useApp();
   const { pathname } = useLocation();
+  if (verificando) return <p className="cargando">Cargando tu cuenta...</p>;
   return usuario ? children : <Navigate to="/login" replace state={{ desde: pathname }} />;
 }
 

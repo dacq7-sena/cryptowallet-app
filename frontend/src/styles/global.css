@@ -877,3 +877,10 @@ a.aviso:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* Mensaje mientras se recupera la sesión desde la API */
+.cargando {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--suave);
+}

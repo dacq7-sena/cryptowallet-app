@@ -1,19 +1,33 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePrecios } from "../hooks/usePrecios.js";
 import { AppContext } from "./contexto.js";
 import * as api from "../servicios/api.js";
-import { aplicarOperacion, validarOperacion, valorPosiciones } from "../servicios/reglas.js";
+import { validarOperacion, valorPosiciones } from "../servicios/reglas.js";
 import { formatoCantidad } from "../utils/formato.js";
 
 /**
  * Proveedor del estado global: sesión del usuario, precios y acciones del simulador.
- * Se comparte con Context porque lo usan casi todas las páginas (RF02, RF03, RF05-RF07).
+ * Integra el front-end con la API REST: cada acción llama al back-end y, cuando responde,
+ * vuelve a cargar los datos del usuario para que la interfaz muestre lo guardado en MySQL.
  */
 export function AppProvider({ children }) {
-  // Al recargar la página se recupera la sesión guardada.
-  const [usuario, setUsuario] = useState(() => api.obtenerSesion());
+  const [usuario, setUsuario] = useState(null);
+  // Mientras se recupera la sesión guardada no se decide si mostrar el ingreso.
+  const [verificando, setVerificando] = useState(true);
   const [mensaje, setMensaje] = useState(null);
-  const { precios: detallePrecios, enVivo, actualizado } = usePrecios();
+  const { precios: detallePrecios, enVivo, actualizado, recargar } = usePrecios();
+
+  useEffect(() => {
+    let activo = true;
+    api.obtenerSesion().then((cuenta) => {
+      if (!activo) return;
+      setUsuario(cuenta);
+      setVerificando(false);
+    });
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   // Mapa simple { BTC: 97250, ... }; useMemo evita recalcularlo en cada renderizado.
   const precios = useMemo(
@@ -21,15 +35,8 @@ export function AppProvider({ children }) {
     [detallePrecios],
   );
 
-  /** Actualiza el usuario en memoria y en el almacenamiento. */
-  const actualizarUsuario = (nuevo) => {
-    setUsuario(nuevo);
-    api.guardarUsuario(nuevo);
-  };
-
   const iniciarSesion = async (correo, contrasena) => {
-    const cuenta = await api.iniciarSesion(correo, contrasena);
-    setUsuario(cuenta);
+    setUsuario(await api.iniciarSesion(correo, contrasena));
   };
 
   const cerrarSesion = () => {
@@ -37,37 +44,59 @@ export function AppProvider({ children }) {
     setUsuario(null);
   };
 
+  /** Vuelve a leer el usuario desde la API; si el token venció, cierra la sesión. */
+  const refrescarUsuario = async () => {
+    try {
+      setUsuario(await api.cargarUsuario());
+    } catch (error) {
+      if (error.estado === 401) setUsuario(null);
+      throw error;
+    }
+  };
+
   /**
-   * Registra una compra o venta (RF05). Vuelve a validar con el precio del momento, por si
-   * cambió mientras el usuario confirmaba. Devuelve un mensaje de error o null.
+   * Registra una compra o venta (RF05). Primero valida en el navegador para responder rápido;
+   * la API vuelve a validar con el precio y el saldo reales. Devuelve un mensaje de error o null.
    */
-  const registrarOperacion = ({ tipo, simbolo, cantidad }) => {
-    const precio = precios[simbolo];
+  const registrarOperacion = async ({ tipo, simbolo, cantidad }) => {
     const problema = validarOperacion({
       tipo,
       cantidad,
-      precio,
+      precio: precios[simbolo],
       saldo: usuario.saldo,
       tenencia: usuario.posiciones[simbolo] || 0,
     });
     if (problema) return problema;
-    const fecha = new Date().toISOString();
-    actualizarUsuario(aplicarOperacion(usuario, { tipo, simbolo, cantidad, precio, fecha }));
-    setMensaje(
-      `${tipo === "COMPRA" ? "Compra" : "Venta"} de ${formatoCantidad(cantidad)} ${simbolo} registrada con éxito.`,
-    );
-    return null;
+    try {
+      const { operacion } = await api.registrarOperacion({ tipo, simbolo, cantidad });
+      await Promise.all([refrescarUsuario(), recargar()]);
+      setMensaje(
+        `${operacion.tipo === "COMPRA" ? "Compra" : "Venta"} de ${formatoCantidad(operacion.cantidad)} ${simbolo} registrada con éxito.`,
+      );
+      return null;
+    } catch (error) {
+      return error.message;
+    }
   };
 
-  /** Marca una lección como leída (RF08). */
-  const marcarLeida = (id) => {
-    if (!usuario.leidas.includes(id)) actualizarUsuario({ ...usuario, leidas: [...usuario.leidas, id] });
+  /** Marca una lección como leída en la API (RF08). */
+  const marcarLeida = async (idTexto) => {
+    const idApi = usuario.relacionLecciones[idTexto];
+    if (!idApi || usuario.leidas.includes(idTexto)) return;
+    // Actualización optimista: se marca de inmediato y se confirma con la API.
+    setUsuario((u) => ({ ...u, leidas: [...u.leidas, idTexto] }));
+    try {
+      await api.marcarLeccionLeida(idApi);
+    } catch {
+      setUsuario((u) => ({ ...u, leidas: u.leidas.filter((id) => id !== idTexto) }));
+    }
   };
 
   const valorPortafolio = usuario ? valorPosiciones(usuario.posiciones, precios) : 0;
 
   const valor = {
     usuario,
+    verificando,
     precios,
     detallePrecios,
     enVivo,
