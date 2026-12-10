@@ -1,0 +1,7 @@
+digraph G { rankdir=LR; graph[fontname="Arial",nodesep=0.3,ranksep=0.55,pad=0.2]; node[fontname="Arial",fontsize=10,shape=box,style="rounded,filled",fillcolor="#eff6ff",color="#1d4ed8"]; edge[fontname="Arial",fontsize=8,color="#374151",arrowhead=vee];
+subgraph cluster_pub { label="Públicas"; style="rounded,dashed"; color="#6b7280"; login[label="Ingreso\n#/login"]; registro[label="Registro\n#/registro"]; }
+subgraph cluster_priv { label="Privadas (requieren token)"; style="rounded,dashed"; color="#6b7280";
+ mercado[label="Mercado\n#/mercado",fillcolor="#dbeafe"]; detalle[label="Detalle\n#/mercado/:simbolo"]; simular[label="Simular\n#/simular"]; portafolio[label="Portafolio\n#/portafolio"]; historial[label="Historial\n#/historial"]; aprender[label="Aprender\n#/aprender"]; leccion[label="Lección\n#/aprender/:id"]; }
+registro->login[label="cuenta creada"]; login->registro; login->mercado[label="token válido"];
+mercado->detalle; mercado->simular; detalle->simular; simular->portafolio[label="operación\nregistrada"]; portafolio->historial; portafolio->simular; historial->portafolio; mercado->aprender[label="menú"]; aprender->leccion; leccion->leccion[label="siguiente"]; mercado->login[label="Salir",style=dashed];
+}

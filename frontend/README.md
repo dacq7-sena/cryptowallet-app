@@ -1,7 +1,9 @@
 # CryptoWallet Educativa – Front-end en React
 
-Evidencia **GA7-220501096-AA4-EV03. Componente front-end del proyecto formativo y proyectos de clase**
-Aprendiz: Diego Alejandro Correa Quiroz · Ficha 3336218 · Tecnólogo en Análisis y Desarrollo de Software (SENA)
+Módulo front-end de [CryptoWallet Educativa](../README.md). Se construyó en la evidencia GA7-220501096-AA4-EV03 y se integró con la API REST en la GA8-220501096-AA1-EV01.
+Diego Alejandro Correa Quiroz · Aprendiz del Tecnólogo en Análisis y Desarrollo de Software (SENA) · Ficha 3336218
+
+Todos los datos vienen de la API (`src/servicios/http.js`, `api.js` y `adaptadores.js`). Para usarlo, el back-end debe estar corriendo en el puerto 5000.
 
 Front-end web de CryptoWallet Educativa, la plataforma para aprender a invertir en criptomonedas con un saldo simulado de USD 10.000. Está construido con **React 19**, **Vite 7** y **React Router 7**. Sigue los prototipos del proyecto (GA6-AA3) y los componentes definidos en la evidencia GA7-AA4-EV02.
 
@@ -9,11 +11,11 @@ Front-end web de CryptoWallet Educativa, la plataforma para aprender a invertir 
 
 ## Cómo ejecutarlo
 
-Requisitos: Node.js 20 o superior.
+Requisitos: Node.js 20 o superior y el back-end corriendo (`cd ../backend && flask --app app run`).
 
 ```bash
 npm install
-npm run dev        # servidor de desarrollo: http://localhost:5173
+npm run dev        # servidor de desarrollo: http://localhost:5173 (proxy /api → puerto 5000)
 ```
 
 Cuenta de demostración: **laura.gomez@correo.com / Demo2026**. También se puede crear una cuenta nueva.
@@ -22,7 +24,7 @@ Otros comandos:
 
 | Comando | Qué hace |
 |---|---|
-| `npm run build` | Compila en `dist/index.html`, un solo archivo que se abre con doble clic |
+| `npm run build` | Compila en `dist/index.html`, que el back-end entrega en http://127.0.0.1:5000/ |
 | `npm test` | Ejecuta las pruebas unitarias y de componentes (Vitest) |
 | `npm run lint` | Revisa el código con ESLint |
 | `npm run formato` | Da formato al código con Prettier |
@@ -33,7 +35,7 @@ Otros comandos:
 |---|---|---|---|
 | RF01 | Registro de usuarios | `Registro` – `/registro` | CampoFormulario, Alerta, useFormulario, validarRegistro |
 | RF02 | Inicio y cierre de sesión | `Login` – `/login`, botón Salir | AppProvider, Protegida, Layout |
-| RF03 | Consulta de precios | `Mercado` – `/mercado` | usePrecios (CoinGecko), Variacion, TarjetaMetrica, GraficoLinea |
+| RF03 | Consulta de precios | `Mercado` – `/mercado` | usePrecios (API), Variacion, TarjetaMetrica, GraficoLinea |
 | RF04 | Detalle de una criptomoneda | `Detalle` – `/mercado/:simbolo` | GraficoLinea con periodos 1 D, 7 D, 1 M y 1 A |
 | RF05 | Simulación de compras y ventas | `Simular` – `/simular?cripto=BTC` | DialogoConfirmacion, CampoFormulario, validarOperacion |
 | RF06 | Portafolio | `Portafolio` – `/portafolio` | TarjetaMetrica, GraficoTorta, Alerta |
@@ -62,7 +64,9 @@ src/
 ├── context/                  AppProvider (estado global) y objeto de contexto
 ├── hooks/                    useApp, usePrecios, useFormulario
 ├── servicios/
-│   ├── api.js                Acceso a datos: usuarios, sesión y precios (CoinGecko)
+│   ├── http.js               Cliente HTTP de la API: URL base, token, errores
+│   ├── api.js                Una función por endpoint de la API REST
+│   ├── adaptadores.js        Convierte el JSON de la API al formato de la interfaz
 │   └── reglas.js             Reglas de negocio puras, con sus pruebas
 ├── components/               Componentes reutilizables y Layout
 ├── pages/                    Una página por ruta
@@ -73,11 +77,11 @@ src/
 
 Decisiones principales:
 
-- **Precios en vivo.** `usePrecios` consulta la API pública de CoinGecko al abrir la aplicación y cada 60 segundos. Si no hay conexión, usa los precios de referencia y lo avisa en el mercado.
-- **Capa de datos intercambiable.** Las páginas nunca llaman a `fetch` ni a `localStorage`; todo pasa por `servicios/api.js`. Hoy los usuarios y las operaciones se guardan en el navegador (`localStorage`), así que la sesión y el progreso se conservan al recargar. Para conectar el back-end de Flask solo hay que cambiar el cuerpo de esas funciones por llamadas a la API REST.
+- **Precios del servidor.** `usePrecios` consulta `GET /api/v1/criptomonedas` al abrir la aplicación y cada 60 segundos. Son los mismos precios con los que la API registra las operaciones. El back-end los actualiza desde CoinGecko.
+- **Integración con la API.** Las páginas nunca llaman a `fetch`: todo pasa por `servicios/api.js` y `servicios/http.js`. El token se guarda en `sessionStorage`, y si la API responde 401 se descarta. Los adaptadores aíslan a los componentes de los nombres de campos del back-end.
 - **Lógica fuera de los componentes.** Las reglas del simulador son funciones puras (no modifican el estado anterior) y se prueban sin interfaz.
 - **Componentes funcionales con Hooks.** El único componente de clase es `LimiteErrores`, porque React solo permite límites de error con clases.
-- **HashRouter.** Las rutas van después de `#`, por lo que la aplicación compilada funciona abriendo el archivo, sin configurar un servidor.
+- **HashRouter.** Las rutas van después de `#`, así que el servidor solo debe entregar `index.html` en `/` (lo hace `backend/app/web.py`).
 
 ## Estándar de codificación y comentarios
 
@@ -98,7 +102,11 @@ Decisiones principales:
 
 ## Pruebas
 
-**Pruebas automáticas** (`npm test`): 18 pruebas con Vitest y Testing Library, todas aprobadas.
+**Pruebas automáticas** (`npm test`): 31 pruebas con Vitest y Testing Library, todas aprobadas.
+
+- `servicios/http.test.js`: URL base, envío del token, cuerpo JSON, conversión del formato de error de la API, descarte del token con 401, respuesta 204 y falta de conexión.
+- `servicios/api.test.js`: inicio de sesión con carga del usuario completo, recorrido de todas las páginas del historial, sesión sin token y cierre de sesión.
+- `servicios/adaptadores.test.js`: precios por símbolo, operaciones, relación de lecciones por título y armado del usuario.
 
 - `servicios/reglas.test.js`:
   - lectura de cantidades con coma o punto;

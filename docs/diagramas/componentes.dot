@@ -1,0 +1,22 @@
+digraph G { rankdir=TB; graph[fontname="Arial",fontsize=12,nodesep=0.3,ranksep=0.45,pad=0.2]; node[fontname="Arial",fontsize=11,shape=component,style=filled,fillcolor="#eff6ff",color="#1d4ed8"]; edge[fontname="Arial",fontsize=9,color="#374151"];
+subgraph cluster_n { label="Navegador (cliente)"; style="rounded,dashed"; color="#6b7280";
+ paginas[label="Páginas\n(Login, Registro, Mercado,\nDetalle, Simular, Portafolio,\nHistorial, Aprender, Lección)"];
+ comps[label="Componentes reutilizables\n(CampoFormulario, Alerta,\nDialogoConfirmacion, Graficos…)"];
+ ctx[label="Estado global\n(AppContext + hooks)"];
+ svc[label="Servicios front-end\n(api.js, adaptadores.js, reglas.js)"];
+ http[label="Cliente HTTP\n(http.js: token, errores)"];
+ paginas->comps; paginas->ctx; ctx->svc; svc->http; }
+subgraph cluster_s { label="Servidor Flask (back-end)"; style="rounded,dashed"; color="#6b7280";
+ web[label="Blueprint web\n(entrega index.html en /)"];
+ rutas[label="Controladores REST\n(blueprints app/api)"];
+ seg[label="Seguridad\n(token, X-Api-Key)"];
+ esq[label="Esquemas de validación\n(marshmallow)"];
+ serv[label="Servicios de negocio\n(simulador, usuarios, precios)"];
+ orm[label="Modelos ORM\n(SQLAlchemy)"];
+ rutas->seg; rutas->esq; rutas->serv; serv->orm; }
+ db[label="MySQL 8.4\ncryptowallet_educativa",shape=cylinder,fillcolor="#f0fdf4",color="#15803d"];
+ cg[label="CoinGecko\n(API externa)",shape=box,style="rounded,filled",fillcolor="#fff7ed",color="#c2410c"];
+ http->rutas[label="HTTP JSON\n/api/v1",color="#1d4ed8",penwidth=1.6];
+ web->paginas[label="index.html",style=dashed];
+ orm->db[label="PyMySQL"]; serv->cg[label="HTTPS",style=dashed];
+}

@@ -1,7 +1,9 @@
-# CryptoWallet Educativa – API REST (Flask)
+# CryptoWallet Educativa – Back-end (API REST en Flask)
 
-Evidencia **GA7-220501096-AA5-EV03. Diseño y desarrollo de servicios web – proyecto**
-Aprendiz: Diego Alejandro Correa Quiroz · Ficha 3336218 · Tecnólogo en Análisis y Desarrollo de Software (SENA)
+Módulo back-end de [CryptoWallet Educativa](../README.md). Se construyó en la evidencia GA7-220501096-AA5-EV03 y se integró con el front-end en la GA8-220501096-AA1-EV01.
+Diego Alejandro Correa Quiroz · Aprendiz del Tecnólogo en Análisis y Desarrollo de Software (SENA) · Ficha 3336218
+
+Además de la API, el back-end entrega en `/` el front-end compilado (`../frontend/dist/index.html`). Ver `app/web.py`.
 
 Servicios web REST de CryptoWallet Educativa, la plataforma para aprender a invertir en criptomonedas con un saldo simulado de USD 10.000. La API expone como métodos reutilizables las funciones del software: registro e inicio de sesión, mercado, compra y venta simulada, portafolio, historial y contenido educativo. La consumen el front-end en React y cualquier otro cliente (aplicación móvil, Postman, curl).
 
@@ -100,7 +102,7 @@ curl -X POST http://127.0.0.1:5000/api/v1/auth/login \
 ## Pruebas y estándar de codificación
 
 ```bash
-pytest          # 57 pruebas: todos los servicios, validaciones, seguridad y documentación
+pytest          # 62 pruebas: servicios, validaciones, seguridad, documentación y entrega del front-end
 black --check .
 flake8
 ```

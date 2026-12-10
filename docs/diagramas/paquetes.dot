@@ -1,0 +1,9 @@
+digraph G { rankdir=TB; graph[fontname="Arial",fontsize=11,compound=true,nodesep=0.25,ranksep=0.45,pad=0.2]; node[fontname="Arial",fontsize=10,shape=tab,style=filled,fillcolor="#eff6ff",color="#1d4ed8"]; edge[fontname="Arial",fontsize=9,style=dashed,arrowhead=vee,color="#374151"];
+subgraph cluster_f { label="frontend/src"; style=rounded; color="#1d4ed8"; fontcolor="#1d4ed8";
+ pages; components; context; hooks; servicios; data; utils; styles; }
+subgraph cluster_b { label="backend/app"; style=rounded; color="#15803d"; fontcolor="#15803d";
+ api[label="api (blueprints)"]; web[label="web"]; seguridad; esquemas; servicios_b[label="servicios"]; modelos; serializadores; errores; config; comandos; templates; }
+pages->components; pages->context; pages->hooks; context->servicios; hooks->servicios; servicios->data; pages->utils;
+api->seguridad; api->esquemas; api->servicios_b; api->serializadores; api->errores; servicios_b->modelos; seguridad->modelos; serializadores->modelos; comandos->servicios_b;
+servicios->api[label="HTTP /api/v1",color="#1d4ed8",style=solid,penwidth=1.5,constraint=false];
+}

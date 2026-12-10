@@ -1,0 +1,8 @@
+digraph G { rankdir=TB; graph[fontname="Arial",nodesep=0.3,ranksep=0.35,pad=0.2]; node[fontname="Arial",fontsize=10,shape=box,style="rounded,filled",width=6.4]; edge[color="#6b7280",arrowhead=vee];
+p[label="Capa de presentación — React 19, React Router 7, CSS propio\npages · components · context · hooks",fillcolor="#dbeafe",color="#1d4ed8"];
+i[label="Capa de integración — cliente HTTP (fetch) y adaptadores\nservicios/http.js · servicios/api.js · servicios/adaptadores.js",fillcolor="#e0e7ff",color="#4338ca"];
+c[label="Capa de servicios web — Flask 3 (blueprints), seguridad, validación\napp/api · app/seguridad.py · app/esquemas.py · app/errores.py",fillcolor="#dcfce7",color="#15803d"];
+n[label="Capa de negocio — reglas del simulador\napp/servicios (simulador.py, usuarios.py, precios.py)",fillcolor="#fef9c3",color="#a16207"];
+d[label="Capa de datos — SQLAlchemy 2 (ORM) + PyMySQL\napp/modelos.py · MySQL 8.4 cryptowallet_educativa",fillcolor="#fee2e2",color="#b91c1c"];
+p->i->c->n->d;
+}
