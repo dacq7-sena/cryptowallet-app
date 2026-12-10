@@ -28,6 +28,16 @@ Este repositorio integra en una sola aplicación los módulos que se construyero
 - En producción, Flask entrega el front-end compilado (`frontend/dist/index.html`) en `/` y la API en `/api/v1`. Las dos quedan en el mismo origen, así que no hace falta CORS.
 - En desarrollo, Vite (puerto 5173) reenvía `/api` a Flask (puerto 5000) con su proxy.
 
+## Aplicación publicada
+
+| Recurso | URL |
+|---|---|
+| Aplicación web | https://cryptowallet-app-production.up.railway.app/ |
+| Documentación de la API | https://cryptowallet-app-production.up.railway.app/docs |
+| Salud del servicio | https://cryptowallet-app-production.up.railway.app/api/v1/salud |
+
+Se despliega en Railway (Docker + MySQL) con cada push a `main`. Ver [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md).
+
 ## Requisitos
 
 Ubuntu (o cualquier Linux, macOS o Windows), Python 3.11 o superior, Node.js 20 o superior, MySQL 8 y Git.
@@ -95,6 +105,7 @@ Las versiones se publican en [GitHub Releases](https://github.com/dacq7-sena/cry
 |---|---|
 | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Capas, componentes, paquetes, clases, patrones de diseño, seguridad, librerías y mapa de navegación |
 | [`docs/ENTORNOS.md`](docs/ENTORNOS.md) | Ambientes de desarrollo y de pruebas, configuración del servidor y de la base de datos, IDE |
+| [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md) | Despliegue en producción (Railway): servicios, variables, pasos y operación |
 | [`backend/ENDPOINTS.md`](backend/ENDPOINTS.md) | Los 17 endpoints de la API |
 | [`backend/docs/SERVICIOS.md`](backend/docs/SERVICIOS.md) | Cada servicio con ejemplos reales |
 
